@@ -273,6 +273,20 @@ void kbase_set_driver_inactive(struct kbase_device *kbdev, bool inactive)
 KBASE_EXPORT_TEST_API(kbase_set_driver_inactive);
 #endif /* CONFIG_MALI_DEBUG */
 
+/*
+ * 32-bit clients only write the lower half of a kbase_pointer; the rest is
+ * whatever was on their stack, so it must not reach a 64-bit user pointer.
+ */
+static void __user *legacy_user_ptr(struct kbase_context *kctx,
+				    const union kbase_pointer *p)
+{
+#ifdef CONFIG_COMPAT
+	if (kbase_ctx_flag(kctx, KCTX_COMPAT))
+		return compat_ptr(p->compat_value);
+#endif
+	return p->value;
+}
+
 /**
  * kbase_legacy_dispatch - UKK dispatch function
  *
@@ -550,7 +564,8 @@ copy_failed:
 			if (sizeof(*job) != args_size)
 				goto bad_size;
 
-			if (kbase_jd_submit(kctx, job->addr.value,
+			if (kbase_jd_submit(kctx,
+						legacy_user_ptr(kctx, &job->addr),
 						job->nr_atoms,
 						job->stride,
 						false) != 0)
@@ -566,7 +581,8 @@ copy_failed:
 			if (sizeof(*job) != args_size)
 				goto bad_size;
 
-			if (kbase_jd_submit(kctx, job->addr.value,
+			if (kbase_jd_submit(kctx,
+						legacy_user_ptr(kctx, &job->addr),
 						job->nr_atoms,
 						job->stride,
 						true) != 0)
@@ -583,6 +599,11 @@ copy_failed:
 				goto bad_size;
 
 #ifndef CONFIG_MALI_COH_USER
+			/* 32-bit clients may leave the upper half unset */
+			if (kbase_ctx_flag(kctx, KCTX_COMPAT))
+				sn->sset.basep_sset.user_addr =
+					(u32)sn->sset.basep_sset.user_addr;
+
 			if (kbase_sync_now(kctx, &sn->sset.basep_sset) != 0)
 				ukh->ret = MALI_ERROR_FUNCTION_FAILED;
 #endif
@@ -680,6 +701,9 @@ copy_failed:
 				dev_warn(kbdev->dev, "kbase_legacy_dispatch case KBASE_FUNC_FIND_CPU_OFFSET: find->gpu_addr: passed parameter is invalid");
 				goto out_bad;
 			}
+
+			if (kbase_ctx_flag(kctx, KCTX_COMPAT))
+				find->cpu_addr = (u32)find->cpu_addr;
 
 			if (find->size > SIZE_MAX || find->cpu_addr > ULONG_MAX) {
 				ukh->ret = MALI_ERROR_FUNCTION_FAILED;
