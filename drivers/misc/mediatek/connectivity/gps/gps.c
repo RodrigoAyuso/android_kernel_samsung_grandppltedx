@@ -971,7 +971,7 @@ static int mt3326_gps_probe(struct platform_device *dev)
 		GPS_ERR("Unable to create class, err = %d\n", (int)PTR_ERR(devobj->cls));
 		goto error;
 	}
-	devobj->dev = device_create(devobj->cls, NULL, devobj->devno, drvobj, "mtkgps");
+	devobj->dev = device_create(devobj->cls, NULL, devobj->devno, drvobj, "gps");
 	drvobj->hw = hw;
 	drvobj->pwrctl = 0;
 	drvobj->suspend = 0;
