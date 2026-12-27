@@ -72,7 +72,11 @@ struct user_pt_regs {
 };
 
 struct user_fpsimd_state {
+#ifdef __SIZEOF_INT128__
 	__uint128_t	vregs[32];
+#else	/* 32-bit user space built against these headers */
+	__u64		vregs[64] __attribute__((aligned(16)));
+#endif
 	__u32		fpsr;
 	__u32		fpcr;
 };
