@@ -1,6 +1,23 @@
+# The grandpplte boards /include/ panel files that live next to the arm sources
+DTC_FLAGS += -i $(srctree)/arch/arm/boot/dts
+
 dtb-$(CONFIG_ARCH_THUNDER) += thunder-88xx.dtb
 dtb-$(CONFIG_ARCH_VEXPRESS) += rtsm_ve-aemv8a.dtb foundation-v8.dtb
 dtb-$(CONFIG_ARCH_XGENE) += apm-mustang.dtb
+dtb-$(CONFIG_ARCH_MT6735) += \
+	mt6737t_grandpplte_64_cis_ser_00.dtb \
+	mt6737t_grandpplte_64_cis_ser_01.dtb \
+	mt6737t_grandpplte_64_cis_ser_02.dtb \
+	mt6737t_grandpplte_64_cis_ser_03.dtb \
+	mt6737t_grandpplte_64_cis_ser_04.dtb \
+	mt6737t_grandpplte_64_ltn_dtv_01.dtb \
+	mt6737t_grandpplte_64_ltn_dtv_02.dtb \
+	mt6737t_grandpplte_64_ltn_dtv_03.dtb \
+	mt6737t_grandpplte_64_ltn_dtv_04.dtb \
+	mt6737t_grandpplte_64_ltn_open_01.dtb \
+	mt6737t_grandpplte_64_ltn_open_02.dtb \
+	mt6737t_grandpplte_64_ltn_open_03.dtb \
+	mt6737t_grandpplte_64_ltn_open_04.dtb
 
 targets += dtbs
 

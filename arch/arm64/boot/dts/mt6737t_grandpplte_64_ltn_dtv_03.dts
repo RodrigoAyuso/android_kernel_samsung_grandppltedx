@@ -1,0 +1,2 @@
+#include "../../../arm/boot/dts/mt6737t_grandpplte_ltn_dtv_03.dts"
+#include "mt6737t_grandpplte_64.dtsi"

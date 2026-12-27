@@ -1,0 +1,65 @@
+/*
+ * arm64 overrides for the Samsung grandpplte (MT6737T) boards.
+ *
+ * The board descriptions stay in arch/arm/boot/dts. Include this file after
+ * the arm board .dts: it only changes what an AArch64 kernel needs.
+ */
+
+/ {
+	cpus {
+		idle-states {
+			entry-method = "arm,psci";
+
+			cpu_sleep_0_0: cpu-sleep-0-0 {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x0010000>;
+				entry-latency-us = <600>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+			};
+
+			cluster_sleep_0: cluster-sleep-0 {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x1010000>;
+				entry-latency-us = <800>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+			};
+		};
+	};
+
+	reserved-memory {
+		/* arm reserves this from mdesc->reserve(); arm64 has no such hook */
+		reserve-memory-ccci_md1 {
+			compatible = "mediatek,reserve-memory-ccci_md1";
+			no-map;
+			size = <0 0x3830000>; /* md_size + smem_size */
+			alignment = <0 0x2000000>;
+			alloc-ranges = <0 0x40000000 0 0xC0000000>;
+		};
+	};
+};
+
+&cpu0 {
+	enable-method = "mt-boot";
+	/delete-property/ cpu-release-addr;
+	cpu-idle-states = <&cluster_sleep_0 &cluster_sleep_0 &cpu_sleep_0_0 &cpu_sleep_0_0>;
+};
+
+&cpu1 {
+	enable-method = "mt-boot";
+	/delete-property/ cpu-release-addr;
+	cpu-idle-states = <&cluster_sleep_0 &cluster_sleep_0 &cpu_sleep_0_0 &cpu_sleep_0_0>;
+};
+
+&cpu2 {
+	enable-method = "mt-boot";
+	/delete-property/ cpu-release-addr;
+	cpu-idle-states = <&cluster_sleep_0 &cluster_sleep_0 &cpu_sleep_0_0 &cpu_sleep_0_0>;
+};
+
+&cpu3 {
+	enable-method = "mt-boot";
+	/delete-property/ cpu-release-addr;
+	cpu-idle-states = <&cluster_sleep_0 &cluster_sleep_0 &cpu_sleep_0_0 &cpu_sleep_0_0>;
+};
