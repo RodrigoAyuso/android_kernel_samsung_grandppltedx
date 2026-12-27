@@ -292,6 +292,7 @@ struct sec_debug_core_t {
 
 static inline void sec_debug_save_core_reg(struct sec_debug_core_t *core_reg)
 {
+#ifndef CONFIG_ARM64
 	asm (
 		"str r0, [%0,#0]\n\t"		/* R0 is pushed first to core_reg */
 		"mov r0, %0\n\t"		/* R0 will be alias for core_reg */
@@ -373,10 +374,13 @@ static inline void sec_debug_save_core_reg(struct sec_debug_core_t *core_reg)
 		: "r"(core_reg)			/* input */
 		: "%r0", "%r1"			/* clobbered registers */
 	);
+
+#endif
 }
 
 static inline void sec_debug_save_mmu_reg(struct sec_debug_mmu_reg_t *mmu_reg)
 {
+#ifndef CONFIG_ARM64
 	asm (
 		"mrc    p15, 0, r1, c1, c0, 0\n\t"	/* SCTLR */
 		"str r1, [%0]\n\t"
@@ -414,6 +418,8 @@ static inline void sec_debug_save_mmu_reg(struct sec_debug_mmu_reg_t *mmu_reg)
 		: "r"(mmu_reg)			/* input */
 		: "%r1", "memory"			/* clobbered register */
 	);
+
+#endif
 }
 
 extern union sec_debug_level_t sec_debug_level;

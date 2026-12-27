@@ -19,6 +19,7 @@ LIBGCC 		:= $(shell $(CC) $(KBUILD_CFLAGS) -print-libgcc-file-name)
 
 KBUILD_DEFCONFIG := defconfig
 
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/mt6735/include -I$(srctree)/drivers/misc/mediatek/include/mt-plat/mt6735/include/mach -I$(srctree)/drivers/misc/mediatek/include/mt-plat -I$(srctree)/drivers/misc/mediatek/include
 KBUILD_CFLAGS	+= -mgeneral-regs-only
 KBUILD_CFLAGS	+= -fno-pic
 KBUILD_CFLAGS	+= $(call cc-option, -mpc-relative-literal-loads)

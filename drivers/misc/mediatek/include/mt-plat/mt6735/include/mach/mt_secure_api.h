@@ -17,7 +17,7 @@
 
 #include <mt-plat/sync_write.h>
 
-#if defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI)
+#if defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI) || defined(CONFIG_ARM64)
 /* Error Code */
 #define SIP_SVC_E_SUCCESS               0
 #define SIP_SVC_E_NOT_SUPPORTED         -1
@@ -93,7 +93,7 @@ mt_secure_call(MTK_SIP_KERNEL_EMIMPU_SET, start, end, region_permission)
 #define CONFIG_MCUSYS_WRITE_PROTECT
 
 #if defined(CONFIG_MCUSYS_WRITE_PROTECT) && \
-	(defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI))
+	(defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI) || defined(CONFIG_ARM64))
 
 #ifdef CONFIG_ARM64		/* Kernel 64 */
 #define mcusys_smc_write(virt_addr, val) \

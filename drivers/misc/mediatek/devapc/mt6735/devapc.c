@@ -713,7 +713,7 @@ static int check_vio_status(unsigned int module)
 }
 #endif
 
-#if defined(CONFIG_TRUSTONIC_TEE_SUPPORT) || defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI)
+#if defined(CONFIG_TRUSTONIC_TEE_SUPPORT) || defined(CONFIG_ARM_PSCI) || defined(CONFIG_MTK_PSCI) || defined(CONFIG_ARM64)
 /* ATF or TEE runs this path */
 
 static void start_devapc(void)

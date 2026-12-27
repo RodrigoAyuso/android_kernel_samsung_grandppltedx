@@ -34,6 +34,12 @@
 #endif
 #ifdef CONFIG_PROC_AVC
 #include <linux/proc_avc.h>
+#ifdef CONFIG_ARM64
+#define ARM_pc pc
+#define ARM_sp sp
+#define ARM_lr regs[30]
+#define ARM_fp regs[29]
+#endif
 #endif
 
 #define	PL_RSV_ADDR		0x43d00000
