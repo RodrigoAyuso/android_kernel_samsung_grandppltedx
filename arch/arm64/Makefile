@@ -95,6 +95,10 @@ dtbs: scripts
 Image.gz-dtb: vmlinux scripts dtbs
 	$(Q)$(MAKE) $(build)=$(boot) $(boot)/$@
 
+# Image.gz wrapped for a 32-bit-only LK, see arch/arm64/boot/lk32
+Image.gz-lk32: Image.gz
+	$(Q)$(MAKE) $(build)=$(boot)/lk32 $(boot)/$@
+
 PHONY += vdso_install
 vdso_install:
 	$(Q)$(MAKE) $(build)=arch/arm64/kernel/vdso $@
@@ -105,6 +109,7 @@ archclean:
 
 define archhelp
   echo  '* Image.gz      - Compressed kernel image (arch/$(ARCH)/boot/Image.gz)'
+  echo  '  Image.gz-lk32 - Image.gz that a 32-bit-only LK can start'
   echo  '  Image         - Uncompressed kernel image (arch/$(ARCH)/boot/Image)'
   echo  '* dtbs          - Build device tree blobs for enabled boards'
   echo  '  install       - Install uncompressed kernel'
