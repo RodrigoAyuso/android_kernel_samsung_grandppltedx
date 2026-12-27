@@ -22,6 +22,9 @@ static int accdet_release(struct inode *inode, struct file *file)
 static const struct file_operations accdet_fops = {
 	.owner = THIS_MODULE,
 	.unlocked_ioctl = accdet_unlocked_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = accdet_unlocked_ioctl,
+#endif
 	.open = accdet_open,
 	.release = accdet_release,
 };

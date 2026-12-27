@@ -617,6 +617,9 @@ static int auxadc_cali_release(struct inode *inode, struct file *file)
 static const struct file_operations auxadc_cali_fops = {
 	.owner = THIS_MODULE,
 	.unlocked_ioctl = auxadc_cali_unlocked_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = auxadc_cali_unlocked_ioctl,
+#endif
 	.open = auxadc_cali_open,
 	.release = auxadc_cali_release,
 };

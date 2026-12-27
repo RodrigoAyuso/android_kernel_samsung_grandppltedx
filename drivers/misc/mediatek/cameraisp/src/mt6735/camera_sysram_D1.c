@@ -12,6 +12,7 @@
  */
 
 #include <linux/uaccess.h>
+#include <linux/compat.h>
 #include <linux/module.h>
 #include <linux/types.h>
 #include <linux/device.h>
@@ -981,6 +982,51 @@ EXIT:
 
 	return Ret;
 }
+#ifdef CONFIG_COMPAT
+struct compat_sysram_alloc {
+	compat_ulong_t Alignment;
+	compat_ulong_t Size;
+	compat_uint_t User;
+	compat_ulong_t Addr;
+	compat_ulong_t TimeoutMS;
+};
+
+#define COMPAT_SYSRAM_ALLOC	_IOWR(SYSRAM_MAGIC_NO, SYSRAM_CMD_ALLOC, struct compat_sysram_alloc)
+
+static long SYSRAM_Compat_Ioctl(struct file *pFile, unsigned int Cmd, unsigned long Param)
+{
+	struct compat_sysram_alloc __user *Alloc32 = compat_ptr(Param);
+	SYSRAM_ALLOC_STRUCT __user *pAlloc;
+	struct compat_sysram_alloc Data32;
+	SYSRAM_ALLOC_STRUCT Alloc;
+	long Ret;
+
+	if (Cmd != COMPAT_SYSRAM_ALLOC)
+		return SYSRAM_Ioctl(pFile, Cmd, (unsigned long)compat_ptr(Param));
+
+	if (copy_from_user(&Data32, Alloc32, sizeof(Data32)))
+		return -EFAULT;
+
+	memset(&Alloc, 0, sizeof(Alloc));
+	Alloc.Alignment = Data32.Alignment;
+	Alloc.Size = Data32.Size;
+	Alloc.User = Data32.User;
+	Alloc.Addr = Data32.Addr;
+	Alloc.TimeoutMS = Data32.TimeoutMS;
+
+	pAlloc = compat_alloc_user_space(sizeof(*pAlloc));
+	if (copy_to_user(pAlloc, &Alloc, sizeof(Alloc)))
+		return -EFAULT;
+
+	Ret = SYSRAM_Ioctl(pFile, SYSRAM_ALLOC, (unsigned long)pAlloc);
+
+	if (copy_from_user(&Alloc, pAlloc, sizeof(Alloc)) ||
+	    put_user((compat_ulong_t)Alloc.Addr, &Alloc32->Addr))
+		return -EFAULT;
+
+	return Ret;
+}
+#endif
 /* ------------------------------------------------------------------------------ */
 static const struct file_operations SysramFileOper = {
 	.owner         = THIS_MODULE,
@@ -988,6 +1034,9 @@ static const struct file_operations SysramFileOper = {
 	.release       = SYSRAM_Release,
 	.flush         = SYSRAM_Flush,
 	.unlocked_ioctl = SYSRAM_Ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl  = SYSRAM_Compat_Ioctl,
+#endif
 	.mmap          = SYSRAM_mmap,
 };
 /* ------------------------------------------------------------------------------ */

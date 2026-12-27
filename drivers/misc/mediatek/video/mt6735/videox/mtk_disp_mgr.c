@@ -31,6 +31,7 @@
 #include <linux/spinlock.h>
 #include <linux/param.h>
 #include <linux/uaccess.h>
+#include <linux/compat.h>
 #include <linux/sched.h>
 #include <asm/io.h>
 #include <asm/page.h>
@@ -1449,43 +1450,50 @@ static int set_primary_buffer(disp_session_input_config *input)
 
 }
 
-int _ioctl_set_input_buffer(unsigned long arg)
+static int do_set_input_buffer(disp_session_input_config *session_input)
 {
 	int ret = 0;
-	void __user *argp = (void __user *)arg;
 	unsigned int session_id = 0;
-	disp_session_input_config session_input;
 	disp_session_sync_info *session_info;
 
-	if (copy_from_user(&session_input, argp, sizeof(session_input))) {
-		DISPMSG("[FB]: copy_from_user failed! line:%d\n", __LINE__);
-		return -EFAULT;
-	}
-	session_input.setter = SESSION_USER_HWC;
-	session_id = session_input.session_id;
+	session_input->setter = SESSION_USER_HWC;
+	session_id = session_input->session_id;
 	session_info = disp_get_session_sync_info_for_debug(session_id);
 
 	if (session_info)
-		dprec_start(&session_info->event_setinput, 0, session_input.config_layer_num);
+		dprec_start(&session_info->event_setinput, 0, session_input->config_layer_num);
 
 	DISPPR_FENCE("S+/%s%d/count%d\n", disp_session_mode_spy(session_id),
-		     DISP_SESSION_DEV(session_id), session_input.config_layer_num);
+		     DISP_SESSION_DEV(session_id), session_input->config_layer_num);
 
 	if (DISP_SESSION_TYPE(session_id) == DISP_SESSION_PRIMARY) {
-		ret = set_primary_buffer(&session_input);
+		ret = set_primary_buffer(session_input);
 	} else if (DISP_SESSION_TYPE(session_id) == DISP_SESSION_EXTERNAL) {
-		ret = set_external_buffer(&session_input);
+		ret = set_external_buffer(session_input);
 	} else if (DISP_SESSION_TYPE(session_id) == DISP_SESSION_MEMORY) {
-		ret = set_memory_buffer(&session_input);
+		ret = set_memory_buffer(session_input);
 	} else {
 		DISPERR("session type is wrong:0x%08x\n", session_id);
 		return -1;
 	}
 
 	if (session_info)
-		dprec_done(&session_info->event_setinput, 0, session_input.config_layer_num);
+		dprec_done(&session_info->event_setinput, 0, session_input->config_layer_num);
 
 	return ret;
+}
+
+int _ioctl_set_input_buffer(unsigned long arg)
+{
+	void __user *argp = (void __user *)arg;
+	disp_session_input_config session_input;
+
+	if (copy_from_user(&session_input, argp, sizeof(session_input))) {
+		DISPMSG("[FB]: copy_from_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	return do_set_input_buffer(&session_input);
 }
 
 static int _sync_convert_fb_layer_to_disp_output(unsigned int session_id, disp_output_config *src,
@@ -1523,42 +1531,35 @@ static int _sync_convert_fb_layer_to_disp_output(unsigned int session_id, disp_o
 }
 
 
-int _ioctl_set_output_buffer(unsigned long arg)
+static int do_set_output_buffer(disp_session_output_config *session_output)
 {
 	int ret = 0;
-	void __user *argp = (void __user *)arg;
-	disp_session_output_config session_output;
 	unsigned int session_id = 0;
 	unsigned long dst_mva = 0;
 	disp_session_sync_info *session_info;
 
-	if (copy_from_user(&session_output, argp, sizeof(session_output))) {
-		DISPMSG("[FB]: copy_from_user failed! line:%d\n", __LINE__);
-		return -EFAULT;
-	}
-
-	session_id = session_output.session_id;
+	session_id = session_output->session_id;
 	session_info = disp_get_session_sync_info_for_debug(session_id);
 
 	if (session_info)
-		dprec_start(&session_info->event_setoutput, session_output.config.buff_idx, 0);
+		dprec_start(&session_info->event_setoutput, session_output->config.buff_idx, 0);
 	else
 		DISPERR("can't get session_info for session_id:0x%08x\n", session_id);
 
 	DISPMSG(" _ioctl_set_output_buffer session = 0x%x, idx %x, seq %x\n", session_id,
-		session_output.config.buff_idx, session_output.config.frm_sequence);
+		session_output->config.buff_idx, session_output->config.frm_sequence);
 	if (DISP_SESSION_TYPE(session_id) == DISP_SESSION_PRIMARY) {
 		disp_mem_output_config primary_output;
 
 		memset((void *)&primary_output, 0, sizeof(primary_output));
-		if (session_output.config.pa)
-			dst_mva = (unsigned long)session_output.config.pa;
+		if (session_output->config.pa)
+			dst_mva = (unsigned long)session_output->config.pa;
 		else
 			dst_mva = mtkfb_query_buf_mva(session_id, disp_sync_get_output_timeline_id(),
-							(unsigned int)session_output.config.buff_idx);
+							(unsigned int)session_output->config.buff_idx);
 
-		_sync_convert_fb_layer_to_disp_output(session_output.session_id,
-						      &(session_output.config), &primary_output,
+		_sync_convert_fb_layer_to_disp_output(session_output->session_id,
+						      &session_output->config, &primary_output,
 						      dst_mva);
 		primary_output.dirty = 1;
 		/* must be mirror mode */
@@ -1569,7 +1570,7 @@ int _ioctl_set_output_buffer(unsigned long arg)
 			memset((void *)&src, 0, sizeof(disp_input_config));
 			src.layer_id = disp_sync_get_output_interface_timeline_id();
 			src.layer_enable = 1;
-			src.next_buff_idx = session_output.config.interface_idx;
+			src.next_buff_idx = session_output->config.interface_idx;
 
 			disp_sync_put_cached_layer_info(session_id, disp_sync_get_output_interface_timeline_id(),
 							&src, dst_mva);
@@ -1577,7 +1578,7 @@ int _ioctl_set_output_buffer(unsigned long arg)
 			memset((void *)&src, 0, sizeof(disp_input_config));
 			src.layer_id = disp_sync_get_output_timeline_id();
 			src.layer_enable = 1;
-			src.next_buff_idx = session_output.config.buff_idx;
+			src.next_buff_idx = session_output->config.buff_idx;
 
 			disp_sync_put_cached_layer_info(session_id,
 							disp_sync_get_output_timeline_id(), &src,
@@ -1586,12 +1587,12 @@ int _ioctl_set_output_buffer(unsigned long arg)
 
 		DISPPR_FENCE("S+O/%s%d/L%d(id%d)/L%d(id%d)/%dx%d(%d,%d)/%s/%d/0x%08x/mva0x%08lx/sec%d\n",
 				disp_session_mode_spy(session_id), DISP_SESSION_DEV(session_id),
-				disp_sync_get_output_timeline_id(), session_output.config.buff_idx,
+				disp_sync_get_output_timeline_id(), session_output->config.buff_idx,
 				disp_sync_get_output_interface_timeline_id(),
-				session_output.config.interface_idx, session_output.config.width,
-				session_output.config.height, session_output.config.x, session_output.config.y,
-				_disp_format_spy(session_output.config.fmt), session_output.config.pitch,
-				session_output.config.pitchUV, dst_mva, session_output.config.security);
+				session_output->config.interface_idx, session_output->config.width,
+				session_output->config.height, session_output->config.x, session_output->config.y,
+				_disp_format_spy(session_output->config.fmt), session_output->config.pitch,
+				session_output->config.pitchUV, dst_mva, session_output->config.security);
 
 #ifdef CONFIG_ALL_IN_TRIGGER_STAGE
 		mutex_lock(&session_config_mutex);
@@ -1601,43 +1602,43 @@ int _ioctl_set_output_buffer(unsigned long arg)
 		primary_display_config_output(&primary_output, session_id);
 #endif
 
-		mtkfb_update_buf_info(session_output.session_id,
+		mtkfb_update_buf_info(session_output->session_id,
 				      disp_sync_get_output_interface_timeline_id(),
-				      session_output.config.buff_idx, 0,
-				      session_output.config.frm_sequence);
+				      session_output->config.buff_idx, 0,
+				      session_output->config.frm_sequence);
 		if (session_info)
-			dprec_submit(&session_info->event_setoutput, session_output.config.buff_idx, dst_mva);
+			dprec_submit(&session_info->event_setoutput, session_output->config.buff_idx, dst_mva);
 
 		DISPMSG("_ioctl_set_output_buffer done idx 0x%x, mva %lx, fmt %x, w %x, h %x (%x %x), p %x\n",
-			session_output.config.buff_idx, dst_mva, session_output.config.fmt,
-			session_output.config.width, session_output.config.height,
-			session_output.config.x, session_output.config.y, session_output.config.pitch);
+			session_output->config.buff_idx, dst_mva, session_output->config.fmt,
+			session_output->config.width, session_output->config.height,
+			session_output->config.x, session_output->config.y, session_output->config.pitch);
 
 	} else if (DISP_SESSION_TYPE(session_id) == DISP_SESSION_MEMORY) {
 		disp_mem_output_config primary_output;
 
 		memset((void *)&primary_output, 0, sizeof(primary_output));
-		if (session_output.config.pa)
-			dst_mva = (unsigned long)session_output.config.pa;
+		if (session_output->config.pa)
+			dst_mva = (unsigned long)session_output->config.pa;
 		else
 			dst_mva = mtkfb_query_buf_mva(session_id, disp_sync_get_output_timeline_id(),
-						      (unsigned int)session_output.config.buff_idx);
+						      (unsigned int)session_output->config.buff_idx);
 
 
 		mtkfb_update_buf_ticket(session_id, disp_sync_get_output_timeline_id(),
-					session_output.config.buff_idx, get_ovl2mem_ticket());
-		_sync_convert_fb_layer_to_disp_output(session_output.session_id,
-						      &(session_output.config), &primary_output,
+					session_output->config.buff_idx, get_ovl2mem_ticket());
+		_sync_convert_fb_layer_to_disp_output(session_output->session_id,
+						      &session_output->config, &primary_output,
 						      dst_mva);
 		primary_output.dirty = 1;
 
 		DISPPR_FENCE("S+O/%s%d/L%d/id%d/%dx%d(%d,%d)/%s/%d/%d/0x%p/mva0x%08lx/t%d/sec%d(%d)\n",
 				disp_session_mode_spy(session_id), DISP_SESSION_DEV(session_id), 4,
-				session_output.config.buff_idx, session_output.config.width,
-				session_output.config.height, session_output.config.x, session_output.config.y,
-				_disp_format_spy(session_output.config.fmt), session_output.config.pitch,
-				session_output.config.pitchUV, session_output.config.pa, dst_mva,
-				get_ovl2mem_ticket(), session_output.config.security, primary_output.security);
+				session_output->config.buff_idx, session_output->config.width,
+				session_output->config.height, session_output->config.x, session_output->config.y,
+				_disp_format_spy(session_output->config.fmt), session_output->config.pitch,
+				session_output->config.pitchUV, session_output->config.pa, dst_mva,
+				get_ovl2mem_ticket(), session_output->config.security, primary_output.security);
 
 #if defined(OVL_TIME_SHARING)
 		mutex_lock(&session_config_mutex);
@@ -1647,27 +1648,40 @@ int _ioctl_set_output_buffer(unsigned long arg)
 		if (dst_mva)
 			ovl2mem_output_config((disp_mem_output_config *)&primary_output);
 		else
-			DISPERR("error buffer idx 0x%x\n", session_output.config.buff_idx);
+			DISPERR("error buffer idx 0x%x\n", session_output->config.buff_idx);
 #endif
 
 
-		mtkfb_update_buf_info(session_output.session_id, disp_sync_get_output_timeline_id(),
-				      session_output.config.buff_idx, 0,
-				      session_output.config.frm_sequence);
+		mtkfb_update_buf_info(session_output->session_id, disp_sync_get_output_timeline_id(),
+				      session_output->config.buff_idx, 0,
+				      session_output->config.frm_sequence);
 
 		if (session_info)
-			dprec_submit(&session_info->event_setoutput, session_output.config.buff_idx, dst_mva);
+			dprec_submit(&session_info->event_setoutput, session_output->config.buff_idx, dst_mva);
 
 		DISPMSG("_ioctl_set_output_buffer done idx 0x%x, mva %lx, fmt %x, w %x, h %x, p %x\n",
-			session_output.config.buff_idx, dst_mva, session_output.config.fmt,
-			session_output.config.width, session_output.config.height,
-			session_output.config.pitch);
+			session_output->config.buff_idx, dst_mva, session_output->config.fmt,
+			session_output->config.width, session_output->config.height,
+			session_output->config.pitch);
 	}
 
 	if (session_info)
-		dprec_done(&session_info->event_setoutput, session_output.config.buff_idx, 0);
+		dprec_done(&session_info->event_setoutput, session_output->config.buff_idx, 0);
 
 	return ret;
+}
+
+int _ioctl_set_output_buffer(unsigned long arg)
+{
+	void __user *argp = (void __user *)arg;
+	disp_session_output_config session_output;
+
+	if (copy_from_user(&session_output, argp, sizeof(session_output))) {
+		DISPMSG("[FB]: copy_from_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	return do_set_output_buffer(&session_output);
 }
 
 
@@ -2118,23 +2132,181 @@ long mtk_disp_mgr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 }
 
 #ifdef CONFIG_COMPAT
-static long mtk_disp_mgr_compat_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+/*
+ * The layer and output descriptors carry pointers, so a 32-bit hwcomposer
+ * uses both a different layout and a different ioctl number for them.
+ */
+struct compat_disp_input_config {
+	compat_uint_t layer_id;
+	compat_uint_t layer_enable;
+	compat_uint_t buffer_source;
+	compat_uptr_t src_base_addr;
+	compat_uptr_t src_phy_addr;
+	compat_uint_t src_direct_link;
+	compat_uint_t src_fmt;
+	compat_uint_t src_use_color_key;
+	compat_uint_t src_color_key;
+	compat_uint_t src_pitch;
+	compat_uint_t src_offset_x;
+	compat_uint_t src_offset_y;
+	compat_uint_t src_width;
+	compat_uint_t src_height;
+	compat_uint_t tgt_offset_x;
+	compat_uint_t tgt_offset_y;
+	compat_uint_t tgt_width;
+	compat_uint_t tgt_height;
+	compat_uint_t layer_rotation;
+	compat_uint_t layer_type;
+	compat_uint_t video_rotation;
+	compat_uint_t isTdshp;
+	compat_uint_t next_buff_idx;
+	compat_uint_t identity;
+	compat_uint_t connected_type;
+	compat_uint_t security;
+	compat_uint_t alpha_enable;
+	compat_uint_t alpha;
+	compat_uint_t sur_aen;
+	compat_uint_t src_alpha;
+	compat_uint_t dst_alpha;
+	compat_uint_t frm_sequence;
+	compat_uint_t yuv_range;
+};
+
+struct compat_disp_session_input_config {
+	compat_uint_t setter;
+	compat_uint_t session_id;
+	compat_uint_t config_layer_num;
+	struct compat_disp_input_config config[8];
+};
+
+struct compat_disp_output_config {
+	compat_uptr_t va;
+	compat_uptr_t pa;
+	compat_uint_t fmt;
+	compat_uint_t x;
+	compat_uint_t y;
+	compat_uint_t width;
+	compat_uint_t height;
+	compat_uint_t pitch;
+	compat_uint_t pitchUV;
+	compat_uint_t security;
+	compat_uint_t buff_idx;
+	compat_uint_t interface_idx;
+	compat_uint_t frm_sequence;
+};
+
+struct compat_disp_session_output_config {
+	compat_uint_t session_id;
+	struct compat_disp_output_config config;
+};
+
+#define COMPAT_DISP_IOCTL_SET_INPUT_BUFFER	DISP_IOW(206, struct compat_disp_session_input_config)
+#define COMPAT_DISP_IOCTL_SET_OUTPUT_BUFFER	DISP_IOW(207, struct compat_disp_session_output_config)
+
+static void compat_get_input_config(disp_input_config *dst, const struct compat_disp_input_config *src)
 {
-	long ret = -ENOIOCTLCMD;
+	dst->layer_id = src->layer_id;
+	dst->layer_enable = src->layer_enable;
+	dst->buffer_source = src->buffer_source;
+	dst->src_base_addr = compat_ptr(src->src_base_addr);
+	dst->src_phy_addr = compat_ptr(src->src_phy_addr);
+	dst->src_direct_link = src->src_direct_link;
+	dst->src_fmt = src->src_fmt;
+	dst->src_use_color_key = src->src_use_color_key;
+	dst->src_color_key = src->src_color_key;
+	dst->src_pitch = src->src_pitch;
+	dst->src_offset_x = src->src_offset_x;
+	dst->src_offset_y = src->src_offset_y;
+	dst->src_width = src->src_width;
+	dst->src_height = src->src_height;
+	dst->tgt_offset_x = src->tgt_offset_x;
+	dst->tgt_offset_y = src->tgt_offset_y;
+	dst->tgt_width = src->tgt_width;
+	dst->tgt_height = src->tgt_height;
+	dst->layer_rotation = src->layer_rotation;
+	dst->layer_type = src->layer_type;
+	dst->video_rotation = src->video_rotation;
+	dst->isTdshp = src->isTdshp;
+	dst->next_buff_idx = src->next_buff_idx;
+	dst->identity = src->identity;
+	dst->connected_type = src->connected_type;
+	dst->security = src->security;
+	dst->alpha_enable = src->alpha_enable;
+	dst->alpha = src->alpha;
+	dst->sur_aen = src->sur_aen;
+	dst->src_alpha = src->src_alpha;
+	dst->dst_alpha = src->dst_alpha;
+	dst->frm_sequence = src->frm_sequence;
+	dst->yuv_range = src->yuv_range;
+}
 
-	switch (cmd) {
+static long compat_set_input_buffer(void __user *argp)
+{
+	struct compat_disp_session_input_config __user *input32 = argp;
+	struct compat_disp_input_config layer32;
+	disp_session_input_config input;
+	int i;
 
-		/* add cases here for 32bit/64bit conversion */
-		/* ... */
+	memset(&input, 0, sizeof(input));
+	if (get_user(input.session_id, &input32->session_id) ||
+	    get_user(input.config_layer_num, &input32->config_layer_num))
+		return -EFAULT;
 
-	default:
-		/* DISPERR("mtk_disp_mgr_compat_ioctl, file=0x%x, cmd=0x%x(%s), arg=0x%lx, "
-			   "cmd nr=0x%08x, cmd size=0x%08x\n", file, cmd, _session_ioctl_spy(cmd), arg,
-			   (unsigned int)_IOC_NR(cmd), (unsigned int)_IOC_SIZE(cmd)); */
-		return mtk_disp_mgr_ioctl(file, cmd, arg);
+	if (input.config_layer_num > ARRAY_SIZE(input.config))
+		return -EINVAL;
+
+	for (i = 0; i < input.config_layer_num; i++) {
+		if (copy_from_user(&layer32, &input32->config[i], sizeof(layer32)))
+			return -EFAULT;
+		compat_get_input_config(&input.config[i], &layer32);
 	}
 
-	return ret;
+	return do_set_input_buffer(&input);
+}
+
+static long compat_set_output_buffer(void __user *argp)
+{
+	struct compat_disp_session_output_config output32;
+	const struct compat_disp_output_config *src = &output32.config;
+	disp_session_output_config output;
+	disp_output_config *dst = &output.config;
+
+	if (copy_from_user(&output32, argp, sizeof(output32)))
+		return -EFAULT;
+
+	memset(&output, 0, sizeof(output));
+	output.session_id = output32.session_id;
+	dst->va = compat_ptr(src->va);
+	dst->pa = compat_ptr(src->pa);
+	dst->fmt = src->fmt;
+	dst->x = src->x;
+	dst->y = src->y;
+	dst->width = src->width;
+	dst->height = src->height;
+	dst->pitch = src->pitch;
+	dst->pitchUV = src->pitchUV;
+	dst->security = src->security;
+	dst->buff_idx = src->buff_idx;
+	dst->interface_idx = src->interface_idx;
+	dst->frm_sequence = src->frm_sequence;
+
+	return do_set_output_buffer(&output);
+}
+
+static long mtk_disp_mgr_compat_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+	/* sizes used by the 32-bit hwcomposer */
+	BUILD_BUG_ON(sizeof(struct compat_disp_session_input_config) != 1068);
+	BUILD_BUG_ON(sizeof(struct compat_disp_session_output_config) != 56);
+
+	switch (cmd) {
+	case COMPAT_DISP_IOCTL_SET_INPUT_BUFFER:
+		return compat_set_input_buffer(compat_ptr(arg));
+	case COMPAT_DISP_IOCTL_SET_OUTPUT_BUFFER:
+		return compat_set_output_buffer(compat_ptr(arg));
+	default:
+		return mtk_disp_mgr_ioctl(file, cmd, (unsigned long)compat_ptr(arg));
+	}
 }
 #endif
 

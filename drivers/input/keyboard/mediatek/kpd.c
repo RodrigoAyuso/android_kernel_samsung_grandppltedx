@@ -757,6 +757,9 @@ int kpd_dev_open(struct inode *inode, struct file *file)
 static const struct file_operations kpd_dev_fops = {
 	.owner = THIS_MODULE,
 	.unlocked_ioctl = kpd_dev_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = kpd_dev_ioctl,
+#endif
 	.open = kpd_dev_open,
 };
 
