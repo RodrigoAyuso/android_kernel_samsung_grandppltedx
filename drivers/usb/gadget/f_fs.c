@@ -741,6 +741,9 @@ static const struct file_operations ffs_ep0_operations = {
 	.read =		ffs_ep0_read,
 	.release =	ffs_ep0_release,
 	.unlocked_ioctl =	ffs_ep0_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl =		ffs_ep0_ioctl,	/* same layout in both ABIs */
+#endif
 };
 
 
@@ -1046,6 +1049,9 @@ static const struct file_operations ffs_epfile_operations = {
 	.read =		ffs_epfile_read,
 	.release =	ffs_epfile_release,
 	.unlocked_ioctl =	ffs_epfile_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl =		ffs_epfile_ioctl,	/* same layout in both ABIs */
+#endif
 };
 
 
