@@ -249,6 +249,7 @@
 ********************************************************************************
 */
 #include "precomp.h"
+#include <linux/module.h>
 
 /*******************************************************************************
 *                              C O N S T A N T S
@@ -728,6 +729,54 @@ VOID scnSendScanReqV3ExtCh(IN P_ADAPTER_T prAdapter)
 
 }
 
+/*
+ * How to ask the firmware for the networks that do not tell their name. There are several commands
+ * for it, and what each one does depends on the firmware:
+ * 0: version 3, with all the names
+ * 1: version 1, with one name, a different one in each scan
+ * 2: like 1, but only for that name
+ * 3: version 2, with all the names
+ * 4: version 3, asking for the wildcard too
+ * 5: version 3, but only for the names
+ */
+static unsigned int hidden_scan_mode = 1;
+module_param(hidden_scan_mode, uint, 0644);
+
+/* Returns TRUE if the scan was sent. */
+static BOOLEAN scnSendHiddenScanReq(IN P_ADAPTER_T prAdapter, IN unsigned int u4Mode)
+{
+	static UINT_8 ucNext;
+	P_SCAN_PARAM_T prScanParam = &prAdapter->rWifiVar.rScanInfo.rScanParam;
+	UINT_8 i;
+
+	for (i = 0; i < prScanParam->ucSSIDNum; i++)
+		DBGLOG(SCN, INFO, "scan for [%.*s], mode %u\n", prScanParam->ucSpecifiedSSIDLen[i],
+			prScanParam->aucSpecifiedSSID[i], u4Mode);
+
+	if (u4Mode == 2 || u4Mode == 5)
+		prScanParam->ucSSIDType = SCAN_REQ_SSID_SPECIFIED_ONLY;
+	else if (u4Mode == 4)
+		prScanParam->ucSSIDType |= SCAN_REQ_SSID_WILDCARD;
+
+	if (u4Mode != 1 && u4Mode != 2)
+		return FALSE;
+
+	i = ucNext++ % prScanParam->ucSSIDNum;
+	if (i > 0) {
+		kalMemCopy(prScanParam->aucSpecifiedSSID[0], prScanParam->aucSpecifiedSSID[i], ELEM_MAX_LEN_SSID);
+		prScanParam->ucSpecifiedSSIDLen[0] = prScanParam->ucSpecifiedSSIDLen[i];
+	}
+	prScanParam->ucSSIDNum = 1;
+#if CFG_SUPPORT_802_11K
+	/* only the measurements set these */
+	kalMemZero(prScanParam->aucBSSID, MAC_ADDR_LEN);
+	prScanParam->u2ChannelDwellTime = 0;
+	prScanParam->u2MinChannelDwellTime = 0;
+#endif
+	scnSendScanReq(prAdapter);
+	return TRUE;
+}
+
 /*----------------------------------------------------------------------------*/
 /*!
 * \brief        Generate CMD_ID_SCAN_REQ_V2 command
@@ -745,13 +794,20 @@ VOID scnSendScanReqV2(IN P_ADAPTER_T prAdapter)
 	P_CMD_SCAN_REQ_V3 prCmdScanReqV3;//MULTI SSID
 	P_CMD_SCAN_REQ_V2 prCmdScanReq;
 	UINT_32 i;
+	unsigned int u4Mode = 0;
 
 	ASSERT(prAdapter);
 
 	prScanInfo = &(prAdapter->rWifiVar.rScanInfo);
 	prScanParam = &prScanInfo->rScanParam;
 
-	if (prScanParam->ucSSIDNum == 0) {
+	if (prScanParam->ucSSIDNum > 0 && prScanParam->eNetTypeIndex == NETWORK_TYPE_AIS_INDEX) {
+		u4Mode = hidden_scan_mode;
+		if (scnSendHiddenScanReq(prAdapter, u4Mode))
+			return;
+	}
+
+	if (prScanParam->ucSSIDNum == 0 || u4Mode == 3) {
 		if (prScanParam->ucChannelListNum > 32) {
 			scnSendScanReqV2ExtCh(prAdapter);
 		} else {
