@@ -787,11 +787,20 @@ int mtk_cfg80211_scan(struct wiphy *wiphy, struct cfg80211_scan_request *request
 		rScanRequest.u4SsidNum = 0;
 	}
 	else if(request->n_ssids <= SCN_SSID_MAX_NUM) {
-		rScanRequest.u4SsidNum = request->n_ssids;
+		/*
+		 * The scan command does not tell the firmware how many SSIDs it has, so an empty one can
+		 * be taken for the end of the list. Leave the wildcard out, because the specified type
+		 * already searches for it too: wificond puts it before the hidden networks, while
+		 * wpa_supplicant puts it after them.
+		 */
+		for (i = 0; i < request->n_ssids; i++) {
+			PARAM_SSID_T *prSsid = &rScanRequest.rSsid[rScanRequest.u4SsidNum];
 
-		for(i = 0 ; i < request->n_ssids ; i++) {
-			COPY_SSID(rScanRequest.rSsid[i].aucSsid, rScanRequest.rSsid[i].u4SsidLen, request->ssids[i].ssid,
+			if (request->ssids[i].ssid_len == 0)
+				continue;
+			COPY_SSID(prSsid->aucSsid, prSsid->u4SsidLen, request->ssids[i].ssid,
 					request->ssids[i].ssid_len);
+			rScanRequest.u4SsidNum++;
 		}
 	}
 	else {
