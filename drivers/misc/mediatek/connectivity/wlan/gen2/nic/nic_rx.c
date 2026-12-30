@@ -1761,8 +1761,9 @@ VOID nicRxProcessEventPacket(IN P_ADAPTER_T prAdapter, IN OUT P_SW_RFB_T prSwRfb
 			prEventLog = (P_EVENT_LOG_TO_DRIVER_T) (prEvent->aucBuffer);
 			UpTimeSec = prEventLog->WifiUpTime / 1000000;
 			UpTimeMicroSec = prEventLog->WifiUpTime % 1000000;
-			LOG_FUNC("[%d.%d] FW Warning!! %s: %d, %s\n", UpTimeSec, UpTimeMicroSec, prEventLog->fileName,
-				 prEventLog->lineNo, prEventLog->log);
+			/* not only warnings: the result of each scan is here too */
+			DBGLOG(RX, INFO, "[%d.%d] FW: %s: %d, %s\n", UpTimeSec, UpTimeMicroSec,
+			       prEventLog->fileName, prEventLog->lineNo, prEventLog->log);
 
 			break;
 		}

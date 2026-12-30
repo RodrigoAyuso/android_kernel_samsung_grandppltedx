@@ -3638,9 +3638,11 @@ static int initWlan(void)
 	for (i = 0; i < DBG_MODULE_NUM; i++)
 		aucDebugModule[i] = DBG_CLASS_MASK; /* enable all */
 #else
-	/* Initial debug level is D1 */
+	/* INFO has lines for each DNS and ARP packet and for each power save change
+	 * of the AP: /proc/net/wlan/dbgLevel turns it on
+	 */
 	for (i = 0; i < DBG_MODULE_NUM; i++)
-		aucDebugModule[i] = DBG_CLASS_ERROR | DBG_CLASS_WARN | DBG_CLASS_INFO | DBG_CLASS_STATE;
+		aucDebugModule[i] = DBG_CLASS_ERROR | DBG_CLASS_WARN | DBG_CLASS_STATE;
 #endif /* DBG */
 	DBGLOG(INIT, INFO, "initWlan\n");
 
