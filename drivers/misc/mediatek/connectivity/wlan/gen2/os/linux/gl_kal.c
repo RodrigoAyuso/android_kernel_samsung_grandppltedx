@@ -2724,7 +2724,9 @@ int tx_thread(void *data)
 		 */
 		KAL_WAKE_UNLOCK(prGlueInfo->prAdapter, &(prGlueInfo->prAdapter)->rTxThreadWakeLock);
 
-		ret = wait_event_interruptible(prGlueInfo->waitq, (prGlueInfo->ulFlag != 0));
+		/* GLUE_FLAG_RX is for rx_thread: do not spin here until it is cleared */
+		ret = wait_event_interruptible(prGlueInfo->waitq,
+			((prGlueInfo->ulFlag & ~GLUE_FLAG_RX) != 0));
 
 		KAL_WAKE_LOCK(prGlueInfo->prAdapter, &(prGlueInfo->prAdapter)->rTxThreadWakeLock);
 
