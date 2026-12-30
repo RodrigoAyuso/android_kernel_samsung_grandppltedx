@@ -16,18 +16,12 @@ typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u
 #define PAYLOAD_COPY	0x46000000u
 
 /* All colours read the same if red and blue are swapped. */
-#define C_MAGENTA	0xffff00ffu
 #define C_WHITE		0xffffffffu
-#define C_GREEN		0xff00ff00u
 #define C_GREY		0xff808080u
 #define C_BLACK		0xff000000u
 
 #define FB_BYTES	(544u * 960u * 4u)
 #define FB_PAGES	3u
-
-#ifndef LK32_DELAY_MS
-#define LK32_DELAY_MS	0
-#endif
 
 #define WDT_RESTART	0x10212008u
 static inline void wdt_kick(void)

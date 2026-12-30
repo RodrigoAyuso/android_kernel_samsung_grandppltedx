@@ -43,7 +43,7 @@ _start64:				// x0 = dtb from LK
 	ic	iallu
 	dsb	sy
 	isb
-	bl	stage64_done		// MMU off again: paint and wait
+	bl	stage64_done		// MMU off again
 	mov	x0, x19
 	mov	x1, xzr
 	mov	x2, xzr

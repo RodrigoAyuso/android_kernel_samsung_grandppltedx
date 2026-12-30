@@ -23,7 +23,6 @@ _start:					@ r0 = 0, r1 = machine, r2 = dtb
 	dsb	sy
 	isb
 	ldr	sp, =0x40007ff0
-	mov	r0, r8
 	bl	stage32
 	ldr	r0, =0x82000200		@ ATF: enter the kernel in AArch64
 	ldr	r1, =0x40008000

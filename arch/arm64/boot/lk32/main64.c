@@ -28,24 +28,6 @@ void paint_error(void)
 	fill(C_WHITE, C_BLACK);
 }
 
-/*
- * Hold each colour on screen for LK32_DELAY_MS. Zero for normal use; set it to
- * a few hundred to follow the boot by eye when there is no UART.
- * The generic timer runs at 13 MHz; the loop bound covers a stopped one.
- */
-static void wait_ms(u32 ms)
-{
-	u64 a, b;
-	u32 guard = 0;
-
-	asm volatile("isb; mrs %0, cntpct_el0" : "=r"(a));
-	do {
-		asm volatile("isb; mrs %0, cntpct_el0" : "=r"(b));
-		if (!(guard & 0xffff))
-			wdt_kick();
-	} while (b - a < (u64)ms * 13000 && ++guard < 20000000);
-}
-
 /* ---- inflate (RFC 1951) ---- */
 struct in { const u8 *p, *end; u64 hold; u32 bits; int err; };
 struct huff { unsigned short count[16], sym[288]; };
@@ -265,9 +247,7 @@ u64 stage64(const u8 *dtb)
 	long n;
 
 	fb = find_fb(dtb, &vram);
-	wait_ms(LK32_DELAY_MS);
-	fill(C_WHITE, C_WHITE);
-	wait_ms(LK32_DELAY_MS);
+	wdt_kick();
 
 	if (!fdt_ok(dtb) || hdr[0] != PAYLOAD_MAGIC || hdr[1] > 0xff0000)
 		goto bad;
@@ -314,7 +294,5 @@ bad:
 
 void stage64_done(void)
 {
-	fill(C_GREEN, C_GREEN);
-	wait_ms(LK32_DELAY_MS);
 	wdt_kick();
 }

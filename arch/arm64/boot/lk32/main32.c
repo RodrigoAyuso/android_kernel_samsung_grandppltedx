@@ -9,13 +9,9 @@ static void fill(u32 base, u32 c1, u32 c2)
 		p[i] = (i / (544 * 64)) & 1 ? c2 : c1;
 }
 
-void stage32(const u8 *dtb)
+/* The logo of LK stays on screen, unless something goes wrong. */
+void stage32(void)
 {
-	u32 vram = 0, fb = find_fb(dtb, &vram);
-
-	wdt_kick();
-	if (fb)
-		fill(fb, C_MAGENTA, C_MAGENTA);
 	wdt_kick();
 }
 
