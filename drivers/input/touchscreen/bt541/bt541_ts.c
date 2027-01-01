@@ -719,6 +719,7 @@ struct bt541_ts_info {
 	u32 v8_point_seq, v8_probe_seq;
 	bool v8_suspect;
 	u32 v8_checks, v8_recoveries, v8_attempts, v8_errors, v8_peak;
+	u32 v8_failed_rounds;	/* in a row */
 #endif
 #ifdef CONFIG_HAS_EARLYSUSPEND
 	struct early_suspend			early_suspend;
@@ -3527,6 +3528,7 @@ static void clear_report_data(struct bt541_ts_info *info)
 #define BT541_V8_QUIET_MS             10000U
 #define BT541_V8_CONFIRM_MS            2000U
 #define BT541_V8_COOLDOWN_MS         120000U
+#define BT541_V8_MAX_BACKOFF              4	/* 30 s << 4 = 8 min */
 #define BT541_V8_FRAME_TIMEOUT_MS       250U
 #define BT541_V8_ROUND_TIMEOUT_MS      1500U
 #define BT541_V8_DELTA_THRESHOLD        500
@@ -3828,7 +3830,15 @@ static void bt541_v8_work_fn(struct work_struct *work)
 	if (ret || restore_ret) {
 		info->v8_errors++;
 		info->v8_suspect = false;
-		/* One message per failed round; normal retry interval is 30 seconds. */
+		/*
+		 * The screen does not see touches during a round.  Wait longer
+		 * after each failure in a row, as the idle controller may not
+		 * give DELTA frames at all.
+		 */
+		if (info->v8_failed_rounds < BT541_V8_MAX_BACKOFF)
+			info->v8_failed_rounds++;
+		next_delay = BT541_V8_INTERVAL_MS << info->v8_failed_rounds;
+		/* One message per failed round. */
 		input_err(true, &info->client->dev,
 				"V8 DELTA check failed: sample=%d restore=%d errors=%u\n",
 				ret, restore_ret, info->v8_errors);
@@ -3839,6 +3849,7 @@ static void bt541_v8_work_fn(struct work_struct *work)
 		goto out_finish;
 	}
 	info->v8_checks++;
+	info->v8_failed_rounds = 0;
 	info->v8_peak = peak;
 	if (!strong || !bt541_v8_can_run(info) ||
 			info->v8_point_seq != info->v8_probe_seq ||
@@ -3935,7 +3946,8 @@ static irqreturn_t bt541_touch_work(int irq, void *data)
 		return IRQ_HANDLED;
 	if (gpio_get_value(info->pdata->gpio_int)) {
 		atomic_inc(&info->health.invalid_gpio);
-		input_err(true, &client->dev, "Invalid interrupt\n");
+		/* a pulse shorter than the latency of this thread: nothing to read */
+		dev_dbg(&client->dev, "Invalid interrupt\n");
 
 		return IRQ_HANDLED;
 	}
