@@ -697,6 +697,7 @@
 ********************************************************************************
 */
 #include "gl_os.h"
+#include <linux/namei.h>
 #include "gl_wext.h"
 #include "precomp.h"
 #if defined(CONFIG_MTK_TC1_FEATURE)
@@ -3861,6 +3862,25 @@ UINT_32 kalGetMfpSetting(IN P_GLUE_INFO_T prGlueInfo)
 }
 #endif
 
+/*
+ * The MAC of the factory and the NVRAM can belong to another user, and root
+ * cannot read them without CAP_DAC_OVERRIDE, that SELinux never gives to the
+ * kernel.  The mode of the file is for the processes, so do not look at it.
+ */
+struct file *kalOpenForRead(const char *name)
+{
+	struct path path;
+	struct file *filp;
+	int ret;
+
+	ret = kern_path(name, LOOKUP_FOLLOW, &path);
+	if (ret)
+		return ERR_PTR(ret);
+	filp = dentry_open(&path, O_RDONLY, current_cred());
+	path_put(&path);
+	return filp;
+}
+
 struct file *kalFileOpen(const char *path, int flags, int rights)
 {
 	struct file *filp = NULL;
@@ -3869,7 +3889,10 @@ struct file *kalFileOpen(const char *path, int flags, int rights)
 
 	oldfs = get_fs();
 	set_fs(get_ds());
-	filp = filp_open(path, flags, rights);
+	if (flags == O_RDONLY)
+		filp = kalOpenForRead(path);
+	else
+		filp = filp_open(path, flags, rights);
 	set_fs(oldfs);
 	if (IS_ERR(filp)) {
 		err = PTR_ERR(filp);

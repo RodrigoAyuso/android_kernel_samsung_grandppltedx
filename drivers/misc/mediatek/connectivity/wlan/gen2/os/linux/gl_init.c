@@ -680,9 +680,6 @@
 #include <tc1_partition.h>
 #endif
 #include "gl_vendor.h"
-#if CFG_TC10_FEATURE
-#include <linux/namei.h>
-#endif
 
 #ifdef FW_CFG_SUPPORT
 #include "fwcfg.h"
@@ -2847,25 +2844,6 @@ static void set_dbg_level_handler(unsigned char dbg_lvl[DBG_MODULE_NUM])
 
 
 #if CFG_TC10_FEATURE
-/*
- * The files of the factory belong to the system user and root cannot read them
- * without CAP_DAC_OVERRIDE, that SELinux never gives to the kernel.  The mode
- * of the file is for the processes, so do not look at it.
- */
-static struct file *openFactoryFile(const char *file)
-{
-	struct path path;
-	struct file *filp;
-	int ret;
-
-	ret = kern_path(file, LOOKUP_FOLLOW, &path);
-	if (ret)
-		return ERR_PTR(ret);
-	filp = dentry_open(&path, O_RDONLY, current_cred());
-	path_put(&path);
-	return filp;
-}
-
 static int readMac(char *file, char *buf, unsigned int bsize)
 {
 	struct file *mfilp;
@@ -2874,7 +2852,7 @@ static int readMac(char *file, char *buf, unsigned int bsize)
 	if (!file)
 		return -1;
 
-	mfilp = openFactoryFile(file);
+	mfilp = kalOpenForRead(file);
 
 	if (IS_ERR(mfilp)) {
 		DBGLOG(INIT, ERROR, "read MAC failed from %s failed\n",
@@ -2901,7 +2879,7 @@ static int hasFile(char *file)
 	if (!file)
 		return 0;
 
-	pf = openFactoryFile(file);
+	pf = kalOpenForRead(file);
 
 	if (IS_ERR(pf)) {
 		DBGLOG(INIT, ERROR, "file %s open failed\n",

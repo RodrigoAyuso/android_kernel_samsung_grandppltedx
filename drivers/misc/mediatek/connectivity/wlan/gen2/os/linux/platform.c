@@ -389,7 +389,7 @@ static int nvram_read(char *filename, char *buf, ssize_t len, int offset)
 
 	set_fs(KERNEL_DS);
 
-	fd = filp_open(filename, O_RDONLY, 0644);
+	fd = kalOpenForRead(filename);
 
 	if (IS_ERR(fd)) {
 		DBGLOG(INIT, INFO, "[MT6620][nvram_read] : failed to open!!\n");
