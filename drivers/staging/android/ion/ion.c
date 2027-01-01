@@ -1061,7 +1061,8 @@ void ion_client_destroy(struct ion_client *client)
 		struct ion_handle *handle = rb_entry(n, struct ion_handle,
 						     node);
 		mutex_lock(&client->lock);
-		IONMSG("warning: release handle @ client destroy: handle=%pK, buf=%pK, ref=%d, size=%zu, kmap=%d\n",
+		/* not a leak: a process that closes ion gives back what it had */
+		pr_debug("[ION]release handle @ client destroy: handle=%pK, buf=%pK, ref=%d, size=%zu, kmap=%d\n",
 				handle, handle->buffer, atomic_read(&handle->buffer->ref.refcount),
 				handle->buffer->size,  handle->buffer->kmap_cnt);
 		ion_handle_destroy(&handle->ref);

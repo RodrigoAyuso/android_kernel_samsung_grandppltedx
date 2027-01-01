@@ -579,23 +579,24 @@ void qmu_done_rx(struct musb *musb, u8 ep_num)
 
 	/* gpd_current should at least point to the next GPD to the previous last one */
 	if (gpd == gpd_current) {
+		/* the previous interrupt already gave back this one: nothing new */
 
-		QMU_ERR("[RXD][ERROR] gpd(%p) == gpd_current(%p)\n", gpd, gpd_current);
+		QMU_INFO("[RXD][ERROR] gpd(%p) == gpd_current(%p)\n", gpd, gpd_current);
 
-		QMU_ERR("[RXD][ERROR]EP%d RQCSR=%x, RQSAR=%x, RQCPR=%x, RQLDPR=%x\n",
+		QMU_INFO("[RXD][ERROR]EP%d RQCSR=%x, RQSAR=%x, RQCPR=%x, RQLDPR=%x\n",
 			ep_num,
 			MGC_ReadQMU32(base, MGC_O_QMU_RQCSR(ep_num)),
 			MGC_ReadQMU32(base, MGC_O_QMU_RQSAR(ep_num)),
 			MGC_ReadQMU32(base, MGC_O_QMU_RQCPR(ep_num)),
 			MGC_ReadQMU32(base, MGC_O_QMU_RQLDPR(ep_num)));
 
-		QMU_ERR("[RXD][ERROR]QCR0=%x, QCR2=%x, QCR3=%x, QGCSR=%x\n",
+		QMU_INFO("[RXD][ERROR]QCR0=%x, QCR2=%x, QCR3=%x, QGCSR=%x\n",
 			MGC_ReadQMU32(base, MGC_O_QMU_QCR0),
 			MGC_ReadQMU32(base, MGC_O_QMU_QCR2),
 			MGC_ReadQMU32(base, MGC_O_QMU_QCR3),
 			MGC_ReadQUCS32(base, MGC_O_QUCS_USBGCSR));
 
-		QMU_ERR("[RXD][ERROR]HWO=%d, Next_GPD=%p ,DataBufLen=%d, DataBuf=%p, RecvLen=%d, Endpoint=%d\n",
+		QMU_INFO("[RXD][ERROR]HWO=%d, Next_GPD=%p ,DataBufLen=%d, DataBuf=%p, RecvLen=%d, Endpoint=%d\n",
 				(u32) TGPD_GET_FLAG(gpd), TGPD_GET_NEXT(gpd),
 				(u32) TGPD_GET_DataBUF_LEN(gpd), TGPD_GET_DATA(gpd),
 				(u32) TGPD_GET_BUF_LEN(gpd), (u32) TGPD_GET_EPaddr(gpd));
