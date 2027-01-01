@@ -444,8 +444,14 @@ static int trusty_init_api_version(struct trusty_state *s, struct device *dev)
 
 	api_version = trusty_fast_call32(dev, SMC_FC_API_VERSION,
 					 TRUSTY_API_VERSION_CURRENT, 0, 0);
-	if (api_version == SM_ERR_UNDEFINED_SMC)
+	if (api_version == SM_ERR_UNDEFINED_SMC) {
+		if (!s->version_str) {
+			/* It does not know any of the calls: there is no Trusty */
+			dev_info(dev, "the secure side is not Trusty\n");
+			return -ENODEV;
+		}
 		api_version = 0;
+	}
 
 	if (api_version > TRUSTY_API_VERSION_CURRENT) {
 		dev_err(dev, "unsupported api version %u > %u\n",
